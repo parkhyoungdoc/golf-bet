@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>골프 내기 정산판</title>
+<meta name="claude:search" content="골프 라운드 중 내기 점수와 돈 계산을 홀마다 관리하는 정산판입니다. 스트로크(타당, 일이·오장·이사), 스킨스와 OECD, 2:2 뽑기(조커 포함), 라스베가스를 고르고 매 홀 타수를 넣으면 배판·이월·벌금을 반영해 누가 누구에게 얼마를 줄지 계산합니다. 초록 페어웨이 바탕에 스코어카드 같은 카드, 스틱 뽑기 연출이 있습니다. 골프 내기 계산기, 타당 계산, 스코어 정산 앱.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#0f4a30,#0a2a1c);--bg2:light-dark(#0b3a25,#061c12);--card:light-dark(#ffffff,#14201a);--ink:light-dark(#15201a,#ecf2ee);--muted:light-dark(#5f6f66,#9fb1a7);--line:light-dark(#dfe7e2,#2a3a31);--soft:light-dark(#eef4f0,#1c2b23);--red:#e5383b;--yel:#ffd166;--plus:light-dark(#127a45,#4fd38a);--minus:light-dark(#d0302f,#ff7b7b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.big{font-family:"Black Han Sans",sans-serif;font-weight:400}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{max-width:760px;margin:0 auto;padding:16px 16px 6px;color:#fff;display:flex;align-items:center;gap:12px}
+header h1{margin:0;font:400 clamp(30px,7vw,44px)/1.05 "Black Han Sans",sans-serif}
+header svg{flex:none}
+header p{margin:2px 0 0;font-size:14px;opacity:.85}
+nav{max-width:760px;margin:0 auto;padding:6px 16px;display:flex;gap:6px;position:sticky;top:0;z-index:5;background:var(--bg)}
+nav button{flex:1;min-height:44px;border:0;border-radius:12px;background:var(--bg2);color:#cfe3d7;font-weight:700}
+nav button[aria-selected=true]{background:#fff;color:#0f4a30}
+</style>
+<header>
+  <svg width="44" height="52" viewBox="0 0 44 52" aria-hidden="true"><line x1="10" y1="4" x2="10" y2="46" stroke="#fff" stroke-width="3"/><path d="M11 5 L38 13 L11 22Z" fill="#e5383b"/><ellipse cx="22" cy="47" rx="18" ry="4" fill="#0b3a25"/><circle cx="31" cy="42" r="4" fill="#fff"/></svg>
+  <div><h1>골프 내기 정산판</h1><p>타수만 넣으면 배판·이월·벌금까지 계산해서 누가 누구에게 얼마 줄지 알려줘요.</p></div>
+</header>
+<nav id="tabs" hidden>
+  <button data-v="round" aria-selected="true">라운드</button>
+  <button data-v="settle" aria-selected="false">정산</button>
+  <button data-v="rules" aria-selected="false">규칙</button>
+</nav>
+
+<style>
+main{max-width:760px;margin:0 auto;padding:8px 16px 40px;display:grid;gap:14px}
+.card{background:var(--card);border-radius:20px;padding:16px;box-shadow:0 4px 0 var(--bg2)}
+.card h2{margin:0 0 10px;font:400 22px/1.15 "Black Han Sans",sans-serif}
+.card h3{margin:14px 0 8px;font-size:15px}
+.lab{font-size:14px;font-weight:700;margin:12px 0 6px;display:block}
+.note{font-size:13px;color:var(--muted);margin:6px 0 0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{min-height:44px;border:2px solid var(--ink);border-radius:12px;background:var(--card);padding:0 16px;font-weight:700;font-size:15px}
+.btn.main{background:var(--red);border-color:var(--red);color:#fff}
+.btn.dark{background:var(--ink);color:var(--card)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.pill{min-height:40px;border:2px solid var(--line);border-radius:999px;background:var(--card);padding:0 14px;font-weight:700;font-size:14px}
+.pill[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--card)}
+input.t{min-height:44px;border:2px solid var(--line);border-radius:12px;padding:0 12px;background:var(--card);font-size:16px;width:100%}
+.chk{display:flex;gap:10px;align-items:flex-start;padding:8px 0;font-size:15px;cursor:pointer}
+.chk input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--red);flex:none}
+.chk small{display:block;color:var(--muted);font-size:13px}
+</style>
+<main id="app">
+
+<section id="vSetup" class="card">
+  <h2>새 라운드</h2>
+  <span class="lab">동반자 <small style="font-weight:400;color:var(--muted)">(예시 이름이에요)</small></span>
+  <div id="pList" style="display:grid;gap:8px"></div>
+  <div class="row" style="margin-top:8px"><button class="btn" id="pAdd" type="button">+ 동반자 추가</button></div>
+
+  <span class="lab">내기 게임</span>
+  <style>
+  .games{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px}
+  .game{text-align:start;border:2px solid var(--line);border-radius:16px;background:var(--card);padding:10px 12px;min-height:84px}
+  .game b{display:block;font:400 19px/1.2 "Black Han Sans",sans-serif}
+  .game span{font-size:13px;color:var(--muted);line-height:1.35;display:block;margin-top:3px}
+  .game[aria-pressed=true]{border-color:var(--red);background:light-dark(#fff3f3,#2a1516);box-shadow:inset 0 0 0 1px var(--red)}
+  </style>
+  <div class="games" id="gList"></div>
+
+  <span class="lab" id="unitLab">타당 금액</span>
+  <div class="row" id="presets"></div>
+  <div class="row" style="margin-top:8px"><input class="t" id="unit" type="number" inputmode="numeric" min="0" step="500" style="max-width:180px"><span>원</span></div>
+  <p class="note" id="unitNote"></p>
+
+  <span class="lab">홀 수</span>
+  <div class="row"><button class="pill" data-h="18" type="button">18홀</button><button class="pill" data-h="9" type="button">9홀</button></div>
+  <p class="note">파는 표준 72타(4·4·3·5·4·4·3·4·5)로 시작하고, 라운드 중 홀마다 바꿀 수 있어요.</p>
+
+  <div id="opts"></div>
+  <div style="margin-top:16px"><button class="btn main" id="startBtn" type="button" style="width:100%;font-size:18px">라운드 시작</button></div>
+  <p class="note" id="startNote" style="color:var(--minus)"></p>
+</section>
+
+<style>
+.lead{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:8px}
+.lp{background:var(--card);border-radius:16px;padding:8px 12px;box-shadow:0 4px 0 var(--bg2)}
+.lp .n{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lp .m{font:400 24px/1.1 "Black Han Sans",sans-serif}
+.pos{color:var(--plus)}.neg{color:var(--minus)}
+.holes{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 8px;scroll-snap-type:x proximity}
+.hc{flex:none;width:44px;height:48px;border-radius:12px;border:2px solid #ffffff44;background:transparent;color:#fff;font-weight:900;position:relative;scroll-snap-align:center}
+.hc.d{background:#ffffff22;border-color:transparent}
+.hc.c{background:#fff;color:#0f4a30;border-color:#fff}
+.hc i{position:absolute;top:3px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--yel)}
+.hc small{display:block;font-size:10px;font-weight:400;opacity:.8;line-height:1}
+</style>
+<section id="vRound" hidden>
+  <div class="lead" id="lead"></div>
+  <div class="holes" id="holes" style="margin-top:12px"></div>
+  <style>
+  .hh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .hh .big{font-size:34px;line-height:1}
+  .parsel{margin-inline-start:auto;display:flex;gap:4px;align-items:center;font-size:14px;font-weight:700}
+  .parsel button{width:40px;height:40px;border-radius:10px;border:2px solid var(--line);background:var(--card);font-weight:900}
+  .parsel button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+  .banner{margin-top:10px;border-radius:14px;padding:8px 12px;font-weight:700;font-size:14px;background:var(--soft)}
+  .banner.hot{background:var(--yel);color:#3a2a00;animation:pulse 1.2s ease-in-out infinite alternate}
+  @keyframes pulse{to{box-shadow:0 0 0 4px #ffd16655}}
+  .pr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+  .pr .who{font-weight:700;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .tb{font-size:12px;font-weight:900;padding:1px 8px;border-radius:999px;color:#fff;border:0;min-height:24px}
+  .tb.a{background:#2563eb}.tb.b{background:#e5383b}.tb.j{background:#111;color:var(--yel)}.tb.o{background:#7c3aed}
+  .stp{display:flex;align-items:center;gap:6px}
+  .stp button{width:44px;height:44px;border-radius:12px;border:2px solid var(--ink);background:var(--card);font-size:22px;font-weight:900}
+  .stp .v{width:64px;text-align:center}
+  .stp .v b{display:block;font:400 28px/1 "Black Han Sans",sans-serif}
+  .stp .v span{font-size:12px;font-weight:700;color:var(--muted)}
+  .stp .v span.bd{color:var(--plus)}.stp .v span.bg{color:var(--minus)}
+  .pens{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}
+  .pens button{min-height:34px;font-size:13px;padding:0 10px}
+  .prev{margin-top:12px;background:var(--soft);border-radius:14px;padding:10px 12px;font-size:14px}
+  .prev b{font-weight:900}
+  .tr{display:flex;justify-content:space-between;gap:8px;padding:3px 0}
+  .tr span:last-child{font-weight:900;white-space:nowrap}
+  </style>
+  <div class="card" id="holeCard" style="margin-top:6px"></div>
+</section>
+
+<style>
+.sticks{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:10px 0 4px}
+.stk{perspective:400px;text-align:center;font-size:13px;font-weight:700}
+.stk .s{height:78px;border-radius:10px;position:relative;transform-style:preserve-3d;transition:transform .6s;margin-bottom:4px}
+.stk .s.f{transform:rotateY(180deg)}
+.stk .s>div{position:absolute;inset:0;border-radius:10px;backface-visibility:hidden;display:grid;place-items:center;font:400 26px/1 "Black Han Sans",sans-serif}
+.stk .bk{background:repeating-linear-gradient(45deg,#b07d3a 0 6px,#9a6a2c 6px 12px);border:2px solid #6d4718}
+.stk .fr{transform:rotateY(180deg);color:#fff}
+</style>
+
+<section id="vSettle" hidden></section>
+<section id="vRules" hidden></section>
+
+</main>
+
+<style>
+#toast{position:fixed;left:50%;bottom:20px;transform:translate(-50%,140%);transition:transform .3s;z-index:20;background:var(--ink);color:var(--card);border-radius:16px;padding:10px 16px;max-width:min(92vw,520px);box-shadow:0 8px 24px #0006;font-size:14px}
+#toast.on{transform:translate(-50%,0)}
+#toast b{color:var(--yel)}
+.log{border-top:1px solid var(--line);padding:8px 0;font-size:14px}
+.log .hd{display:flex;gap:8px;align-items:center;font-weight:900}
+.bx{font-size:11px;font-weight:900;padding:1px 7px;border-radius:999px;background:var(--yel);color:#3a2a00}
+.st{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:16px}
+.st b{font:400 22px/1.2 "Black Han Sans",sans-serif;text-align:end}
+.pay{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:14px;background:var(--soft);margin-bottom:6px;font-weight:700;flex-wrap:wrap}
+.pay .big{margin-inline-start:auto;font-size:22px}
+.rule p,.rule li{font-size:15px}
+.rule ul{padding-inline-start:20px;margin:6px 0}
+</style>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const won=v=>(v<0?'-':'')+Math.abs(Math.round(v)).toLocaleString('ko-KR')+'원';
+const sgn=v=>(v>0?'+':'')+won(v);
+const DEF_PARS=[4,4,3,5,4,4,3,4,5,4,4,3,5,4,4,3,4,5];
+const GAMES={
+  stroke:{n:'스트로크 (타당)',d:'일이·오장·이사. 타수 차 × 금액, 배판 적용',min:2,max:5,unit:'타당 금액',
+    pre:[['일이',1000],['이사',2000],['오장',5000],['만원 일이',10000]]},
+  skins:{n:'스킨스 + OECD',d:'단독 최저타가 판돈 독식, 동타 이월, 독식 방지 벌금',min:2,max:5,unit:'홀당 1인 판돈',
+    pre:[['1천',1000],['2천',2000],['5천',5000],['1만',10000]]},
+  ppobgi:{n:'뽑기 (2:2)',d:'매 홀 스틱으로 편 가르기, 조커는 무조건 보기',min:4,max:4,unit:'홀당 금액 (1인)',
+    pre:[['5천',5000],['1만',10000],['2만',20000]]},
+  vegas:{n:'라스베가스',d:'2:2 팀 타수를 두 자리 숫자로, 차이만큼',min:4,max:4,unit:'1점당 금액',
+    pre:[['100',100],['500',500],['1천',1000]]}
+};
+const SAMPLE=['김프로','이싱글','박보기','최양파'];
+const fresh=()=>({started:false,players:SAMPLE.slice(),game:'stroke',unit:1000,holesN:18,pars:DEF_PARS.slice(),
+  opt:{timing:'next',trig:{birdie:true,triple:true,yangpa:true,tie3:true,dbl:false,ob:false},stack:false,bonus:false,ilpa:true,cap:true,
+    oecd:true,oecdN:6,joker:true,flip:false,team:'draw',partner:1,teamBat:false},holes:[],cur:0,extras:[]});
+let S;try{S=JSON.parse(localStorage.getItem('golfbet')||'null')}catch(e){}
+if(!S||!S.opt)S=fresh();
+let view='round',flipAnim=false;
+const save=()=>{try{localStorage.setItem('golfbet',JSON.stringify(S))}catch(e){}};
+const nm=i=>S.players[i]||`${i+1}번`;
+
+/* ================= engine ================= */
+function triggers(sc,par,pen,o){
+  const r=[];
+  if(o.birdie&&sc.some(x=>x<par))r.push('버디');
+  if(o.triple&&sc.some(x=>x>=par+3))r.push('트리플 이상');
+  if(o.yangpa&&sc.some(x=>x>=par*2))r.push('양파');
+  if(o.dbl&&sc.some(x=>x===par+2))r.push('더블보기');
+  if(o.ob&&pen.some(p=>p&&p.OB))r.push('OB');
+  if(o.tie3&&sc.length>=3){const c={};sc.forEach(x=>c[x]=(c[x]||0)+1);if(Object.values(c).some(v=>v>=3))r.push('3명 이상 동타')}
+  return r;
+}
+const vnum=(sc,T,flip)=>{const[a,b]=[sc[T[0]],sc[T[1]]].sort((x,y)=>x-y);return+(flip?`${b}${a}`:`${a}${b}`)};
+function compute(pv=-1){
+  const n=S.players.length,U=+S.unit||0,o=S.opt,g=S.game;
+  const net=Array(n).fill(0),res=[];let prevT=[],carry=0,pot=Array(n).fill(0),wonN=Array(n).fill(0);
+  for(let h=0;h<S.holes.length;h++){
+    const H=S.holes[h];if(!H.done&&h!==pv){res.push(null);continue}
+    const par=S.pars[h];let sc=H.s.map(x=>o.cap?Math.min(x,par*2):x);const notes=[];
+    let ilpa=false;
+    if(h===0&&o.ilpa&&sc.some(x=>x<=par)&&g!=='skins'){sc=sc.map(()=>par);ilpa=true;notes.push('일파만파: 첫 홀에 파가 나와 모두 파로 계산')}
+    const trig=ilpa?[]:triggers(sc,par,H.pen,o.trig);
+    const useBat=g==='stroke'||((g==='ppobgi'||g==='vegas')&&o.teamBat);
+    const src=o.timing==='same'?trig:prevT;
+    const mult=useBat&&src.length?(o.stack&&src.length>1?4:2):1;
+    const tr=[],add=(f,t,a,why)=>{if(a<=0||f===t)return;tr.push({f,t,a,why});net[f]-=a;net[t]+=a};
+    let members=[],err='',carryIn=carry;
+    if(g==='stroke'){
+      for(let i=0;i<n;i++)for(let j=i+1;j<n;j++){const d=sc[j]-sc[i];if(d>0)add(j,i,d*U*mult,`${d}타 차`);else if(d<0)add(i,j,-d*U*mult,`${-d}타 차`)}
+      if(o.bonus)sc.forEach((x,b)=>{if(x<par)for(let k=0;k<n;k++)if(k!==b)add(k,b,U*mult,'버디 보너스')});
+    }else if(g==='skins'){
+      members=o.oecd?wonN.map((w,i)=>w>=o.oecdN?i:-1).filter(i=>i>=0):[];
+      for(let i=0;i<n;i++)pot[i]+=U;
+      for(const m of members){const p=H.pen[m]||{};const c=['OB','벙커','3퍼트','해저드'].filter(k=>p[k]).length+(sc[m]>=par+3?1:0);
+        if(c){pot[m]+=c*U;notes.push(`${nm(m)} OECD 벌금 ${c}건 (${won(c*U)}) 판돈에 추가`)}}
+      const lo=Math.min(...sc),w=sc.map((x,i)=>x===lo?i:-1).filter(i=>i>=0);
+      if(w.length===1){const W=w[0];for(let i=0;i<n;i++)if(i!==W)add(i,W,pot[i],carry?`스킨 ${carry+1}홀치`:'스킨');wonN[W]+=carry+1;
+        notes.push(`${nm(W)} 단독 최저타 → 스킨 ${carry+1}개`);carry=0;pot.fill(0)}
+      else{carry++;notes.push(`최저타 ${w.length}명 동타 → 판돈 다음 홀로 이월`)}
+    }else{
+      const t=H.t;
+      if(!t||t.filter(x=>x===0).length!==2){err='팀을 먼저 정해 주세요';}
+      else{
+        const A=[0,1,2,3].filter(i=>t[i]===0),B=[0,1,2,3].filter(i=>t[i]===1);
+        if(g==='ppobgi'){
+          const eff=sc.map((x,i)=>o.joker&&H.j===i?par+1:x);
+          if(o.joker&&H.j>=0)notes.push(`${nm(H.j)} 조커 → 타수와 상관없이 보기(${par+1})로 계산`);
+          const a=eff[A[0]]+eff[A[1]],b=eff[B[0]]+eff[B[1]];notes.push(`청팀 ${a}타 : 홍팀 ${b}타`);
+          if(a===b){carry++;notes.push('팀 합계 동타 → 다음 홀로 이월')}
+          else{const[Wt,Lt]=a<b?[A,B]:[B,A],V=U*mult*(1+carry);add(Lt[0],Wt[0],V,carry?`팀 승 (${carry}홀 이월 포함)`:'팀 승');add(Lt[1],Wt[1],V,carry?`팀 승 (${carry}홀 이월 포함)`:'팀 승');carry=0}
+        }else{
+          let na=vnum(sc,A,false),nb=vnum(sc,B,false);
+          if(o.flip){const ba=A.some(i=>sc[i]<par),bb=B.some(i=>sc[i]<par);
+            if(ba&&!bb){nb=vnum(sc,B,true);notes.push('청팀 버디 → 홍팀 숫자 뒤집기')}
+            if(bb&&!ba){na=vnum(sc,A,true);notes.push('홍팀 버디 → 청팀 숫자 뒤집기')}}
+          notes.push(`청팀 ${na} : 홍팀 ${nb}`);const d=Math.abs(na-nb);
+          if(d){const[Wt,Lt]=na<nb?[A,B]:[B,A];add(Lt[0],Wt[0],d*U*mult,`${d}점 차`);add(Lt[1],Wt[1],d*U*mult,`${d}점 차`)}
+          else notes.push('같은 숫자 → 주고받을 돈 없음');
+        }
+      }
+    }
+    res[h]={h,par,sc,mult,reasons:useBat?src:[],trig,tr,notes,members,err,carryIn,carryOut:carry,useBat};
+    prevT=trig;
+  }
+  S.extras.forEach(e=>{net[e.f]-=e.a;net[e.t]+=e.a});
+  return{res,net,carry,wonN,pot};
+}
+function settleList(net){
+  const c=net.map((v,i)=>({i,v})).filter(x=>x.v>0.5).sort((a,b)=>b.v-a.v),d=net.map((v,i)=>({i,v:-v})).filter(x=>x.v>0.5).sort((a,b)=>b.v-a.v),out=[];
+  let i=0,j=0;while(i<c.length&&j<d.length){const a=Math.min(c[i].v,d[j].v);out.push({f:d[j].i,t:c[i].i,a});c[i].v-=a;d[j].v-=a;if(c[i].v<.5)i++;if(d[j].v<.5)j++}
+  return out;
+}
+const label=(s,par)=>{if(s===1)return['홀인원','bd'];if(s>=par*2)return['양파','bg'];const d=s-par;
+  return[{'-3':'알바트로스','-2':'이글','-1':'버디','0':'파','1':'보기','2':'더블','3':'트리플','4':'쿼드러플'}[d]||(d>0?`+${d}`:`${d}`),d<0?'bd':d>=2?'bg':'']};
+
+/* ================= setup ================= */
+function renderSetup(){
+  const g=GAMES[S.game];
+  $('#pList').innerHTML=S.players.map((p,i)=>`<div class="row" style="flex-wrap:nowrap"><input class="t" data-p="${i}" value="${esc(p)}" maxlength="8" aria-label="${i+1}번 동반자 이름">${S.players.length>2?`<button class="btn" data-pdel="${i}" type="button" aria-label="${i+1}번 삭제" style="padding:0 12px">×</button>`:''}</div>`).join('');
+  $('#pAdd').disabled=S.players.length>=5;
+  $('#gList').innerHTML=Object.entries(GAMES).map(([k,v])=>`<button class="game" type="button" data-g="${k}" aria-pressed="${S.game===k}"><b>${v.n}</b><span>${v.d}</span></button>`).join('');
+  $('#unitLab').textContent=g.unit;
+  $('#presets').innerHTML=g.pre.map(([n,v])=>`<button class="pill" type="button" data-u="${v}" aria-pressed="${+S.unit===v}">${n} <small style="font-weight:400">${v.toLocaleString()}</small></button>`).join('');
+  $('#unit').value=S.unit;
+  $('#unitNote').textContent=S.game==='stroke'?`배판이면 ${won(S.unit*2)}. 일이·이사·오장은 타당 금액을 부르는 이름이에요. 이사(2천)는 모임마다 달라 직접 바꿔 쓰세요.`:
+    S.game==='skins'?`홀마다 각자 ${won(S.unit)}씩, 판돈 ${won(S.unit*S.players.length)}을 단독 최저타가 가져가요.`:
+    S.game==='ppobgi'?`진 팀 2명이 이긴 팀 2명에게 각각 ${won(S.unit)}씩 줘요.`:`점수 차 10점이면 진 팀 각자 ${won(S.unit*10)}.`;
+  document.querySelectorAll('[data-h]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.h===S.holesN));
+  const o=S.opt,ck=(k,t,s,path='')=>`<label class="chk"><input type="checkbox" data-o="${k}" ${path?'data-tr="1"':''} ${(path?o.trig[k]:o[k])?'checked':''}><span>${t}${s?`<small>${s}</small>`:''}</span></label>`;
+  let h='';
+  const bat=`<h3>배판 조건 <small style="font-weight:400;color:var(--muted)">(조건이 나오면 금액 2배)</small></h3>
+    ${ck('birdie','버디 (누구든 버디 이상)','','trig')}${ck('triple','트리플보기 이상','','trig')}${ck('yangpa','양파 (더블파)','','trig')}${ck('tie3','3명 이상 같은 타수','','trig')}
+    ${ck('dbl','더블보기','기본 조건은 아니지만 넣는 모임도 있어요','trig')}${ck('ob','OB','OB 낸 사람을 홀에서 표시해요','trig')}
+    <span class="lab">배판 적용 홀</span>
+    <div class="row"><button class="pill" type="button" data-tm="next" aria-pressed="${o.timing==='next'}">다음 홀</button><button class="pill" type="button" data-tm="same" aria-pressed="${o.timing==='same'}">그 홀 바로</button></div>
+    ${ck('stack','배배판 허용','조건이 2개 이상 겹치면 4배. 끄면 최대 2배')}`;
+  if(S.game==='stroke')h=`<h3>스트로크 옵션</h3>${ck('ilpa','첫 홀 일파만파','1번 홀에서 한 명이라도 파 이하면 모두 파로 계산')}${ck('cap','양파가 최대 타수','더블파 넘게 쳐도 양파로 계산')}${ck('bonus','버디 보너스','버디한 사람에게 나머지가 1타 금액씩 더 줘요')}${bat}`;
+  if(S.game==='skins')h=`<h3>스킨스 옵션</h3>${ck('cap','양파가 최대 타수','')}${ck('oecd','OECD (독식 방지)','스킨을 많이 딴 사람은 오빠삼삼해(OB·벙커·트리플·3퍼트·해저드) 때마다 판돈만큼 벌금을 판돈에 넣어요')}
+    <span class="lab">OECD 가입 기준: 스킨 몇 개 이상</span><div class="row">${[3,4,5,6,7].map(v=>`<button class="pill" type="button" data-on="${v}" aria-pressed="${o.oecdN===v}">${v}개</button>`).join('')}</div>`;
+  if(S.game==='ppobgi')h=`<h3>뽑기 옵션</h3>${ck('joker','조커 넣기 (스틱 5개)','조커를 뽑은 사람은 무조건 보기로 계산하고, 짝이 없는 사람과 한 팀')}${ck('ilpa','첫 홀 일파만파','')}${ck('cap','양파가 최대 타수','')}${ck('teamBat','배판도 적용','팀 합계 동타 이월은 항상 적용돼요')}${o.teamBat?bat:''}`;
+  if(S.game==='vegas')h=`<h3>라스베가스 옵션</h3>
+    <span class="lab">팀 정하기</span><div class="row"><button class="pill" type="button" data-tmode="draw" aria-pressed="${o.team==='draw'}">매 홀 뽑기</button><button class="pill" type="button" data-tmode="fixed" aria-pressed="${o.team==='fixed'}">고정 팀</button></div>
+    ${o.team==='fixed'?`<span class="lab">${esc(nm(0))}와(과) 같은 팀</span><div class="row">${[1,2,3].map(i=>`<button class="pill" type="button" data-pt="${i}" aria-pressed="${o.partner===i}">${esc(nm(i))}</button>`).join('')}</div>`:''}
+    ${ck('flip','버디 뒤집기','한 팀만 버디를 하면 상대 팀 숫자를 큰 수가 앞으로 오게 뒤집어요')}${ck('ilpa','첫 홀 일파만파','')}${ck('cap','양파가 최대 타수','10타 넘는 큰 숫자를 막아줘요')}${ck('teamBat','배판도 적용','')}${o.teamBat?bat:''}`;
+  $('#opts').innerHTML=h;
+  const n=S.players.length,ok=n>=g.min&&n<=g.max;
+  $('#startBtn').disabled=!ok;$('#startNote').textContent=ok?'':`${g.n}은(는) ${g.min===g.max?g.min+'명':g.min+'~'+g.max+'명'}이 필요해요.`;
+}
+$('#vSetup').addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset.p!=null){S.players[+t.dataset.p]=t.value.trim();save();return}
+  if(t.id==='unit'){S.unit=Math.max(0,+t.value||0);save();document.querySelectorAll('[data-u]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.u===S.unit));return}
+});
+$('#vSetup').addEventListener('change',e=>{
+  const t=e.target;if(t.dataset.o){if(t.dataset.tr)S.opt.trig[t.dataset.o]=t.checked;else S.opt[t.dataset.o]=t.checked;save();renderSetup()}
+  if(t.id==='unit')renderSetup();
+});
+$('#vSetup').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset,o=S.opt;
+  if(d.pdel!=null){S.players.splice(+d.pdel,1)}
+  else if(b.id==='pAdd'){if(S.players.length<5)S.players.push('')}
+  else if(d.g){S.game=d.g;S.unit=GAMES[d.g].pre[0][1]}
+  else if(d.u){S.unit=+d.u}
+  else if(d.h){S.holesN=+d.h}
+  else if(d.tm){o.timing=d.tm}
+  else if(d.on){o.oecdN=+d.on}
+  else if(d.tmode){o.team=d.tmode}
+  else if(d.pt){o.partner=+d.pt}
+  else if(b.id==='startBtn'){start();return}
+  else return;
+  save();renderSetup();
+});
+function start(){
+  S.players=S.players.map((p,i)=>p.trim()||`${i+1}번`);
+  const n=S.players.length;S.pars=DEF_PARS.slice(0,S.holesN);
+  S.holes=S.pars.map(par=>({s:Array(n).fill(par),pen:Array.from({length:n},()=>({})),t:null,j:-1,sticks:null,done:false}));
+  if(S.game==='vegas'&&S.opt.team==='fixed'){const p=S.opt.partner,t=[0,1,1,1];t[p]=0;S.holes.forEach(H=>H.t=t.slice())}
+  S.cur=0;S.extras=[];S.started=true;view='round';save();render();scrollTo({top:0,behavior:'smooth'});
+}
+
+/* ================= round ================= */
+function renderRound(){
+  const C=compute(S.cur),R=C.res[S.cur],H=S.holes[S.cur],n=S.players.length,par=S.pars[S.cur],o=S.opt,base=compute();
+  $('#lead').innerHTML=S.players.map((p,i)=>`<div class="lp"><div class="n">${esc(p)}</div><div class="m ${base.net[i]>0?'pos':base.net[i]<0?'neg':''}">${sgn(base.net[i])}</div></div>`).join('');
+  $('#holes').innerHTML=S.holes.map((h,i)=>{const r=base.res[i];return`<button class="hc ${h.done?'d':''} ${i===S.cur?'c':''}" data-go="${i}" aria-label="${i+1}번 홀${h.done?' 완료':''}">${r&&r.mult>1?'<i></i>':''}${i+1}<small>파${S.pars[i]}</small></button>`}).join('');
+  const cur=$('#holes').children[S.cur];if(cur)cur.scrollIntoView({block:'nearest',inline:'center'});
+  let banner='';
+  if(R){
+    if(R.mult>1)banner=`<div class="banner hot">배판 ×${R.mult} · ${o.timing==='next'?'지난 홀':'이 홀'} ${R.reasons.join(', ')}</div>`;
+    else if(o.timing==='same'&&R.useBat)banner=`<div class="banner">배판 조건이 나오면 이 홀이 바로 2배가 돼요.</div>`;
+    else if(R.useBat&&S.cur>0)banner=`<div class="banner">기본판 · 이 홀에 배판 조건이 나오면 다음 홀이 2배</div>`;
+    if(R.carryIn)banner+=`<div class="banner hot">${R.carryIn}홀 이월 중 · 이 홀에 ${S.game==='skins'?'판돈':'금액'} ${S.game==='skins'?won(S.unit*n*(R.carryIn+1)):won(S.unit*R.mult*(R.carryIn+1))+' (1인)'}</div>`;
+    if(S.game==='skins'&&o.oecd&&R.members.length)banner+=`<div class="banner">OECD 회원: ${R.members.map(i=>esc(nm(i))).join(', ')} · 오빠삼삼해 하면 벌금</div>`;
+  }
+  let teamUI='';
+  const teamGame=S.game==='ppobgi'||(S.game==='vegas'&&o.team==='draw');
+  if(teamGame){
+    const sk=H.sticks;
+    teamUI=`<h3>편 가르기 뽑기</h3><div class="sticks">${S.players.map((p,i)=>{const v=sk?sk[i]:null,col=v==='J'?'#111':H.t&&H.t[i]===0?'#2563eb':'#e5383b';
+      return`<div class="stk"><div class="s ${sk&&!flipAnim?'f':''}" style="transition-delay:${i*.2}s"><div class="bk"></div><div class="fr" style="background:${col};${v==='J'?'color:#ffd166':''}">${v==='J'?'조커':v?(H.t[i]===0?'청':'홍'):''}</div></div>${esc(p)}</div>`}).join('')}</div>
+      <div class="row"><button class="btn dark" type="button" id="drawBtn">${sk?'다시 뽑기':'스틱 뽑기'}</button><span class="note" style="margin:0">팀 배지를 누르면 직접 바꿀 수 있어요.</span></div>`;
+  }
+  const showPen=i=>(S.game==='skins'&&o.oecd&&R&&R.members.includes(i))?['OB','벙커','3퍼트','해저드']:(o.trig.ob&&(S.game==='stroke'||o.teamBat))?['OB']:[];
+  const rows=S.players.map((p,i)=>{const s=H.s[i],[lb,cl]=label(s,par),pens=showPen(i);
+    const tb=(S.game==='ppobgi'||S.game==='vegas')&&H.t?`<button type="button" class="tb ${H.t[i]===0?'a':'b'}" data-tt="${i}" ${S.game==='vegas'&&o.team==='fixed'?'disabled':''}>${H.t[i]===0?'청팀':'홍팀'}</button>`:'';
+    const jk=S.game==='ppobgi'&&H.j===i?'<span class="tb j">조커</span>':'';
+    const oe=S.game==='skins'&&R&&R.members.includes(i)?'<span class="tb o">OECD</span>':'';
+    return`<div class="pr"><div class="who">${esc(p)} ${tb}${jk}${oe}</div>
+      <div class="stp"><button type="button" data-sd="${i}" aria-label="${esc(p)} 타수 줄이기">−</button><div class="v"><b>${s}</b><span class="${cl}">${lb}</span></div><button type="button" data-su="${i}" aria-label="${esc(p)} 타수 늘리기">+</button></div>
+      ${pens.length?`<div class="pens">${pens.map(k=>`<button type="button" class="pill" data-pen="${i}" data-k="${k}" aria-pressed="${!!(H.pen[i]&&H.pen[i][k])}">${k}</button>`).join('')}</div>`:''}</div>`}).join('');
+  let prev='';
+  if(R){
+    if(R.err)prev=`<div class="prev">${R.err}</div>`;
+    else{const delta=Array(n).fill(0);R.tr.forEach(t=>{delta[t.f]-=t.a;delta[t.t]+=t.a});
+      prev=`<div class="prev"><b>${H.done?'이 홀 결과':'이대로면'}</b>${R.mult>1?` <span class="bx">×${R.mult}</span>`:''}
+      ${R.notes.map(x=>`<div class="note" style="margin:2px 0">${esc(x)}</div>`).join('')}
+      ${R.trig.length&&o.timing==='next'&&R.useBat?`<div class="note" style="margin:2px 0;color:var(--ink);font-weight:700">→ 다음 홀 배판 (${R.trig.join(', ')})</div>`:''}
+      <div style="margin-top:6px">${R.tr.length?R.tr.map(t=>`<div class="tr"><span>${esc(nm(t.f))} → ${esc(nm(t.t))} <small style="color:var(--muted)">${esc(t.why)}</small></span><span>${won(t.a)}</span></div>`).join(''):'<div class="tr"><span>주고받을 돈 없음</span></div>'}</div>
+      <div class="row" style="margin-top:6px;gap:12px">${S.players.map((p,i)=>`<span style="font-size:13px">${esc(p)} <b class="${delta[i]>0?'pos':delta[i]<0?'neg':''}">${sgn(delta[i])}</b></span>`).join('')}</div></div>`}
+  }
+  const canGo=R&&!R.err;
+  $('#holeCard').innerHTML=`<div class="hh"><span class="big">${S.cur+1}번 홀</span>${H.done?'<span class="bx" style="background:var(--soft);color:var(--ink)">완료</span>':''}
+    <div class="parsel">파 ${[3,4,5].map(v=>`<button type="button" data-par="${v}" aria-pressed="${par===v}">${v}</button>`).join('')}</div></div>
+    ${banner}${teamUI}<div style="margin-top:8px">${rows}</div>${prev}
+    <div class="row" style="margin-top:12px">${S.cur>0?`<button class="btn" type="button" data-go="${S.cur-1}">← 이전</button>`:''}
+    <button class="btn main" type="button" id="doneBtn" style="flex:1" ${canGo?'':'disabled'}>${H.done?'수정 저장':S.cur===S.holes.length-1?'마지막 홀 확정':'홀 확정 →'}</button></div>`;
+}
+function draw(H){
+  const o=S.opt,joker=S.game==='ppobgi'&&o.joker;
+  const pool=joker?['A','A','B','B','J']:['A','A','B','B'];
+  for(let i=pool.length-1;i>0;i--){const k=Math.random()*(i+1)|0;[pool[i],pool[k]]=[pool[k],pool[i]]}
+  const pick=pool.slice(0,4),left=pool[4];let t=pick.map(x=>x==='A'?0:x==='B'?1:-1),j=pick.indexOf('J');
+  if(j>=0)t[j]=left==='A'?0:1;
+  H.t=t;H.j=j;H.sticks=pick;
+}
+$('#vRound').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset,H=S.holes[S.cur],par=S.pars[S.cur];
+  if(d.go!=null){S.cur=+d.go}
+  else if(d.par){S.pars[S.cur]=+d.par;if(!H.done)H.s=H.s.map(()=>+d.par)}
+  else if(d.su!=null){H.s[+d.su]=Math.min(par*3,H.s[+d.su]+1)}
+  else if(d.sd!=null){H.s[+d.sd]=Math.max(1,H.s[+d.sd]-1)}
+  else if(d.pen!=null){const p=H.pen[+d.pen]||(H.pen[+d.pen]={});p[d.k]=!p[d.k]}
+  else if(d.tt!=null){if(!H.t)return;H.t[+d.tt]=H.t[+d.tt]?0:1;if(H.sticks)H.sticks=null}
+  else if(b.id==='drawBtn'){draw(H);save();flipAnim=true;renderRound();flipAnim=false;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelectorAll('.stk .s').forEach(x=>x.classList.add('f'))));return}
+  else if(b.id==='doneBtn'){
+    const was=H.done;H.done=true;const C=compute(),R=C.res[S.cur],n=S.players.length,delta=Array(n).fill(0);
+    R.tr.forEach(t=>{delta[t.f]-=t.a;delta[t.t]+=t.a});
+    const top=delta.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v)[0];
+    toast(`<b>${S.cur+1}번 홀 ${was?'수정':'확정'}</b>${R.mult>1?` · 배판 ×${R.mult}`:''}${R.carryOut?` · ${R.carryOut}홀 이월`:''}<br>${top.v>0?`${esc(nm(top.i))} ${sgn(top.v)}`:'이 홀은 주고받을 돈 없음'}${R.trig.length&&S.opt.timing==='next'&&R.useBat?` · <b>다음 홀 배판!</b>`:''}`);
+    if(!was){const nx=S.holes.findIndex((h,i)=>i>S.cur&&!h.done);if(nx>=0)S.cur=nx;else view='settle'}
+  }
+  else return;
+  save();render();
+});
+
+/* ================= settle ================= */
+function renderSettle(){
+  const C=compute(),n=S.players.length,doneN=S.holes.filter(h=>h.done).length,list=settleList(C.net),g=GAMES[S.game];
+  const order=C.net.map((v,i)=>({v,i})).sort((a,b)=>b.v-a.v);
+  const logs=C.res.map((r,h)=>{if(!r)return'';const delta=Array(n).fill(0);r.tr.forEach(t=>{delta[t.f]-=t.a;delta[t.t]+=t.a});
+    return`<div class="log"><div class="hd">${h+1}번 홀 <small style="color:var(--muted);font-weight:400">파${r.par}</small>${r.mult>1?`<span class="bx">배판 ×${r.mult}</span>`:''}${r.carryOut?`<span class="bx" style="background:var(--soft);color:var(--ink)">이월</span>`:''}</div>
+      <div class="note" style="margin:2px 0">${S.players.map((p,i)=>`${esc(p)} ${r.sc[i]}`).join(' · ')}</div>
+      <div class="row" style="gap:10px">${S.players.map((p,i)=>delta[i]?`<span style="font-size:13px">${esc(p)} <b class="${delta[i]>0?'pos':'neg'}">${sgn(delta[i])}</b></span>`:'').join('')}</div></div>`}).join('');
+  $('#vSettle').innerHTML=`
+  <div class="card"><h2>${doneN===S.holes.length?'최종 정산':`${doneN}홀까지 정산`}</h2>
+    <p class="note" style="margin:0 0 10px">${g.n} · ${g.unit} ${won(S.unit)}</p>
+    <div class="st">${order.map(({v,i},k)=>`<span>${k===0&&v>0?'<span class="bx">1위</span> ':''}${esc(nm(i))}</span><b class="${v>0?'pos':v<0?'neg':''}">${sgn(v)}</b>`).join('')}</div>
+    <h3>이렇게 주고받으면 끝</h3>
+    ${list.length?list.map(t=>`<div class="pay">${esc(nm(t.f))} <span aria-hidden="true">→</span> ${esc(nm(t.t))}<span class="big">${won(t.a)}</span></div>`).join(''):'<p class="note">아직 주고받을 돈이 없어요.</p>'}
+    ${C.carry?`<p class="note">마지막 ${C.carry}홀은 동타로 이월된 채 끝나 각자 낸 돈을 돌려받는 것으로 계산했어요.</p>`:''}
+    <div class="row" style="margin-top:10px"><button class="btn dark" type="button" id="copyBtn">결과 복사</button></div>
+    <textarea id="copyBox" hidden readonly style="width:100%;min-height:140px;margin-top:8px;border-radius:12px;padding:10px;font-size:14px"></textarea>
+  </div>
+  <div class="card"><h2>기타 주고받기</h2><p class="note" style="margin:0 0 8px">니어·롱기, 핸디 선지급, 그늘집 값처럼 게임 밖의 돈을 더하세요.</p>
+    <div class="row"><select class="t" id="exF" style="flex:1" aria-label="주는 사람">${S.players.map((p,i)=>`<option value="${i}">${esc(p)}</option>`).join('')}</select><span>→</span>
+    <select class="t" id="exT" style="flex:1" aria-label="받는 사람">${S.players.map((p,i)=>`<option value="${i}" ${i===1?'selected':''}>${esc(p)}</option>`).join('')}</select></div>
+    <div class="row" style="margin-top:8px"><input class="t" id="exA" type="number" inputmode="numeric" placeholder="금액" style="flex:1"><input class="t" id="exN" placeholder="메모 (니어 등)" style="flex:1.4" maxlength="20"><button class="btn" id="exAdd" type="button">추가</button></div>
+    ${S.extras.map((x,k)=>`<div class="tr" style="border-top:1px solid var(--line);padding:8px 0"><span>${esc(nm(x.f))} → ${esc(nm(x.t))} <small style="color:var(--muted)">${esc(x.n||'')}</small></span><span>${won(x.a)} <button class="pill" data-exdel="${k}" type="button" aria-label="삭제" style="min-height:32px;margin-inline-start:6px">×</button></span></div>`).join('')}
+  </div>
+  <div class="card"><h2>홀별 기록</h2>${logs||'<p class="note">확정한 홀이 아직 없어요.</p>'}</div>
+  <div class="card"><h2>새 라운드</h2><p class="note" style="margin:0 0 8px">지금 기록은 지워져요. 동반자와 게임 설정은 남아요.</p>
+    <button class="btn" type="button" id="newBtn">새 라운드 시작</button></div>`;
+}
+$('#vSettle').addEventListener('click',async e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.id==='exAdd'){const f=+$('#exF').value,t=+$('#exT').value,a=+$('#exA').value;if(f===t||!(a>0)){toast('주는 사람과 받는 사람, 금액을 확인해 주세요');return}
+    S.extras.push({f,t,a,n:$('#exN').value.trim()});save();renderSettle();return}
+  if(b.dataset.exdel!=null){S.extras.splice(+b.dataset.exdel,1);save();renderSettle();return}
+  if(b.id==='copyBtn'){
+    const C=compute(),g=GAMES[S.game],list=settleList(C.net);
+    const txt=`[골프 내기 정산] (${g.n} · ${won(S.unit)})\n${S.players.map((p,i)=>`${p} ${sgn(C.net[i])}`).join('\n')}\n\n송금\n${list.map(t=>`${nm(t.f)} → ${nm(t.t)} ${won(t.a)}`).join('\n')||'없음'}`;
+    try{await navigator.clipboard.writeText(txt);toast('<b>복사했어요</b> 단톡방에 붙여 넣으세요')}catch(err){const c=$('#copyBox');c.hidden=false;c.value=txt;c.select()}
+    return}
+  if(b.id==='newBtn'){if(b.dataset.sure){const keep=S;S=fresh();S.players=keep.players;S.game=keep.game;S.unit=keep.unit;S.opt=keep.opt;S.holesN=keep.holesN;save();render();scrollTo({top:0})}
+    else{b.dataset.sure=1;b.textContent='한 번 더 누르면 기록 삭제';b.classList.add('main')}}
+});
+
+/* ================= rules ================= */
+function renderRules(){
+  $('#vRules').innerHTML=`
+  <div class="card rule"><h2>먼저 알아둘 것</h2><p>내기 규칙은 모임마다 조금씩 달라요. 이 정산판은 가장 흔한 방식을 기본으로 두고, 갈리는 부분은 시작 화면에서 고를 수 있게 했어요. 첫 홀 전에 동반자와 맞춰 두세요.</p></div>
+  <div class="card rule"><h2>스트로크 (타당) · 일이 · 이사 · 오장</h2>
+    <p>일이·이사·오장은 따로 있는 게임이 아니라 타당 금액을 부르는 이름이에요. 일이는 1천원(배판 2천원), 오장은 5천원(배판 1만원)이고, 만원·2만원을 일이라 부르는 모임도 있어요.</p>
+    <ul><li>매 홀 동반자 둘씩 비교해 타수가 많은 사람이 적은 사람에게 <b>타수 차 × 타당 금액</b>을 줘요. 파·파·보기·파면 보기한 사람이 파한 세 명에게 1타씩 줘요.</li>
+    <li><b>배판</b>: 버디, 트리플보기 이상, 양파, 3명 이상 같은 타수가 기본 조건이에요. 나오면 다음 홀(또는 그 홀) 금액이 2배. 겹쳐도 2배까지만 인정하는 게 흔하고, 배배판(4배)은 옵션이에요.</li>
+    <li><b>일파만파</b>: 1번 홀에서 한 명이라도 파를 하면 모두 파로 적어요.</li>
+    <li><b>양파 상한</b>: 아무리 많이 쳐도 더블파까지만 계산해요.</li></ul></div>
+  <div class="card rule"><h2>스킨스 + OECD</h2>
+    <ul><li>매 홀 각자 정한 판돈을 내고, <b>단독 최저타</b>가 그 홀 판돈을 모두 가져가요(스킨).</li>
+    <li>최저타가 2명 이상이면 아무도 못 먹고 판돈이 다음 홀로 <b>이월</b>돼요. 18홀까지 이월이 남으면 각자 돌려받아요.</li>
+    <li><b>OECD</b>: 스킨을 정해진 개수 이상 딴 사람은 OECD에 가입돼요. 그 뒤로는 <b>오빠삼삼해</b>(OB·벙커·트리플·3퍼트·해저드)를 할 때마다 판돈 1장씩 벌금을 판돈에 넣어요. 트리플은 타수로 자동 계산하고, 나머지는 홀에서 눌러 표시해요.</li></ul></div>
+  <div class="card rule"><h2>뽑기 (2:2)</h2>
+    <ul><li>4명이 매 홀 스틱을 뽑아 같은 색끼리 한 팀이 돼요. 팀 타수 합계가 낮은 팀이 이겨요.</li>
+    <li>진 팀 두 명이 이긴 팀 두 명에게 각각 홀 금액을 줘요.</li>
+    <li>합계가 같으면 그 홀 금액이 다음 홀로 이월돼 다음 홀은 2배가 돼요.</li>
+    <li><b>조커</b>: 스틱 5개 중 하나가 조커예요. 조커를 뽑은 사람은 실제 타수와 상관없이 <b>보기</b>로 계산하고, 짝을 못 찾은 사람과 한 팀이 돼요.</li></ul></div>
+  <div class="card rule"><h2>라스베가스</h2>
+    <ul><li>2:2로 팀을 짜고 팀 두 사람 중 낮은 타수를 십의 자리, 높은 타수를 일의 자리로 붙여 두 자리 숫자를 만들어요. 4와 5면 45.</li>
+    <li>두 팀 숫자 차이 × 1점당 금액을 진 팀 각자가 이긴 팀 각자에게 줘요. 45 대 55면 10점 차.</li>
+    <li><b>버디 뒤집기</b>(옵션): 한 팀만 버디를 하면 상대 팀 숫자를 뒤집어 큰 수가 앞으로 와요. 금액이 크게 튀어서 끄고 하는 모임도 많아요.</li></ul></div>
+  <div class="card rule"><h2>기록은 어디에</h2><p>입력한 기록은 이 휴대폰 브라우저에만 저장돼요. 다른 사람 화면에는 보이지 않으니 한 사람이 대표로 입력하고, 끝나면 결과 복사로 단톡방에 공유하세요.</p></div>`;
+}
+
+/* ================= shell ================= */
+let tT;function toast(h){const t=$('#toast');t.innerHTML=h;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),2600)}
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;view=b.dataset.v;render();scrollTo({top:0})});
+function render(){
+  const st=S.started;
+  $('#vSetup').hidden=st;$('#tabs').hidden=!st;
+  if(!st){renderSetup();$('#vRound').hidden=$('#vSettle').hidden=true;$('#vRules').hidden=false;renderRules();return}
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===view));
+  $('#vRound').hidden=view!=='round';$('#vSettle').hidden=view!=='settle';$('#vRules').hidden=view!=='rules';
+  if(view==='round')renderRound();if(view==='settle')renderSettle();if(view==='rules')renderRules();
+}
+render();
+}
+</script>
+</body>
+</html>
