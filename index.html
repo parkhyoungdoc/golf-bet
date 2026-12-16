@@ -26,6 +26,7 @@ header h1{margin:0;font:400 clamp(30px,7vw,44px)/1.05 "Black Han Sans",sans-seri
 header svg{flex:none}
 header p{margin:2px 0 0;font-size:14px;opacity:.85}
 nav{max-width:760px;margin:0 auto;padding:6px 16px;display:flex;gap:6px;position:sticky;top:0;z-index:5;background:var(--bg)}
+nav[hidden]{display:none}
 nav button{flex:1;min-height:44px;border:0;border-radius:12px;background:var(--bg2);color:#cfe3d7;font-weight:700}
 nav button[aria-selected=true]{background:#fff;color:#0f4a30}
 </style>
@@ -83,7 +84,22 @@ input.t{min-height:44px;border:2px solid var(--line);border-radius:12px;padding:
 
   <span class="lab">홀 수</span>
   <div class="row"><button class="pill" data-h="18" type="button">18홀</button><button class="pill" data-h="9" type="button">9홀</button></div>
-  <p class="note">파는 표준 72타(4·4·3·5·4·4·3·4·5)로 시작하고, 라운드 중 홀마다 바꿀 수 있어요.</p>
+  <style>
+  select.t{min-height:44px;border:2px solid var(--line);border-radius:12px;padding:0 10px;background:var(--card);font-size:16px;width:100%}
+  .pg{display:grid;grid-template-columns:auto repeat(9,minmax(0,1fr));gap:4px;align-items:center;margin-top:6px}
+  .pg span{font-size:11px;color:var(--muted);text-align:center}
+  .pg b{font-size:12px;color:var(--muted);padding-inline-end:4px;white-space:nowrap}
+  .pb{min-height:40px;border:2px solid var(--line);border-radius:10px;background:var(--card);font-weight:900;font-size:16px;padding:0}
+  .pb.p3{background:#e5383b;border-color:#e5383b;color:#fff}.pb.p5{background:var(--ink);border-color:var(--ink);color:var(--card)}
+  .src{font-size:13px;font-weight:700;padding:6px 10px;border-radius:10px;margin-top:8px}
+  .src.ok{background:light-dark(#e3f6ea,#123322);color:var(--plus)}.src.warn{background:light-dark(#fff4d6,#3a2f10);color:light-dark(#7a5600,#ffd166)}
+  </style>
+  <span class="lab">골프장 <small style="font-weight:400;color:var(--muted)">(대전·세종·충북·충남)</small></span>
+  <div class="row" id="regions"></div>
+  <div style="margin-top:8px"><select class="t" id="club" aria-label="골프장 선택"></select></div>
+  <input class="t" id="clubName" placeholder="골프장 이름 입력" maxlength="20" style="margin-top:8px" hidden>
+  <div id="courseSel"></div>
+  <div id="parGrid"></div>
 
   <div id="opts"></div>
   <div style="margin-top:16px"><button class="btn main" id="startBtn" type="button" style="width:100%;font-size:18px">라운드 시작</button></div>
@@ -186,12 +202,34 @@ const GAMES={
 const SAMPLE=['김프로','이싱글','박보기','최양파'];
 const fresh=()=>({started:false,players:SAMPLE.slice(),game:'stroke',unit:1000,holesN:18,pars:DEF_PARS.slice(),
   opt:{timing:'next',trig:{birdie:true,triple:true,yangpa:true,tie3:true,dbl:false,ob:false},stack:false,bonus:false,ilpa:true,cap:true,
-    oecd:true,oecdN:6,joker:true,flip:false,team:'draw',partner:1,teamBat:false},holes:[],cur:0,extras:[]});
+    oecd:true,oecdN:6,joker:true,flip:false,team:'draw',partner:1,teamBat:false},holes:[],cur:0,extras:[],club:{r:'충북',n:'',f:'',b:''}});
 let S;try{S=JSON.parse(localStorage.getItem('golfbet')||'null')}catch(e){}
 if(!S||!S.opt)S=fresh();
+if(!S.club)S.club={r:'충북',n:'',f:'',b:''};if(S.opt.trig.p3dbl==null)S.opt.trig.p3dbl=false;
 let view='round',flipAnim=false;
 const save=()=>{try{localStorage.setItem('golfbet',JSON.stringify(S))}catch(e){}};
 const nm=i=>S.players[i]||`${i+1}번`;
+/* ---- 골프장 데이터 (홀 수: 나무위키 골프장 목록 기준, 0=확인 안 됨) ---- */
+const CLUBS={
+ '대전':[['금실대덕밸리CC',9],['사이언스대덕',9],['유성CC',18],['자운대체력단련장',9]],
+ '세종':[['레이캐슬',27],['세종에머슨CC',27],['세종필드GC',18]],
+ '충북':[['골드나인CC',9],['골프존카운티 진천',0],['골프존카운티 화랑',0],['공사체력단련장',9],['그랜드CC',27],['금강센테리움CC',27],['남성대체력단련장',9],['대영베이스CC',18],['대영힐스CC',27],['대청밸리 옥천CC',0],['대호단양CC',18],['동촌GC',18],['떼제베CC',27],['레인보우힐스CC',27],['로얄포레CC',18],['모나크CC',0],['블랙스톤 벨포레',0],['세레니티CC(구 실크리버)',18],['세일CC',18],['스타CC',18],['시그너스CC',27],['썬밸리CC(일죽)',18],['에버힐GC',18],['에콜리안 제천',9],['오창 에딘버러CC',9],['올데이 골프앤리조트',18],['이븐데일',18],['일라이트CC',18],['일레븐CC',18],['임페리얼레이크CC',18],['젠스필드CC',18],['중원GC',27],['중원체력단련장',18],['진양밸리GC',27],['진천에머슨CC',0],['천룡CC',27],['청주체력단련장',9],['코스카CC',27],['클럽디 보은',18],['클럽디 속리산',18],['킹스데일GC',18],['킹즈락CC',27],['히든밸리CC',0],['힐데스하임CC',27]],
+ '충남':[['SG아름다운골프앤리조트',27],['계룡체력단련장',18],['골드리버CC',9],['골든베이GC',0],['골프존카운티 천안',18],['구룡체력단련장',18],['나인스타CC',9],['남일밸리GC',9],['더힐CC',9],['도고CC',18],['로얄링스CC',36],['롯데스카이힐 부여',18],['마론뉴데이CC',18],['백제CC',27],['보령베이스CC',9],['서산공군체력단련장',18],['서산수골프앤리조트',18],['솔라고CC',36],['스톤비치CC',0],['아리스타CC',18],['에딘버러CC(금산)',18],['에스앤골프리조트',9],['우정힐스CC',18],['창공대체력단련장',9],['천안상록',27],['태안비치CC',18],['파나시아GC',9],['파인스톤CC',18],['파인허스트GC',9],['프린세스GC',18]]
+};
+/* 스코어카드로 확인한 파 (홀별 거리와 파가 맞는지까지 확인) */
+const KNOWN={
+ '그랜드CC':{c:['동','서','남'],p:{'동':[5,4,4,3,4,3,5,4,4],'서':[4,3,5,4,4,5,4,3,4],'남':[4,4,5,3,4,4,3,5,4]}},
+ '킹스데일GC':{c:['레이크','힐'],p:{'레이크':[4,4,3,4,4,5,4,3,5],'힐':[4,5,4,3,4,3,4,4,5]}}
+};
+let UP={};try{UP=JSON.parse(localStorage.getItem('golfpars')||'{}')}catch(e){}
+const saveUP=()=>{try{localStorage.setItem('golfpars',JSON.stringify(UP))}catch(e){}};
+function coursesOf(name,h){
+  if(KNOWN[name])return KNOWN[name].c;
+  if(h===9)return['9홀 코스'];if(h===18)return['전반(OUT)','후반(IN)'];if(h===27)return['A코스','B코스','C코스'];if(h===36)return['A코스','B코스','C코스','D코스'];
+  return['전반(OUT)','후반(IN)','C코스'];
+}
+function parsOf(name,c){const k=name+'|'+c;if(UP[k])return{p:UP[k],src:'saved'};if(KNOWN[name]&&KNOWN[name].p[c])return{p:KNOWN[name].p[c],src:'known'};return{p:[4,4,3,5,4,4,3,4,5],src:'default'}}
+function clubInfo(){const C=S.club||{};const list=CLUBS[C.r]||[];const f=list.find(x=>x[0]===C.n);return{C,h:f?f[1]:0,name:C.n==='__own'?(C.own||'직접 입력 골프장'):C.n}}
 
 /* ================= engine ================= */
 function triggers(sc,par,pen,o){
@@ -200,6 +238,7 @@ function triggers(sc,par,pen,o){
   if(o.triple&&sc.some(x=>x>=par+3))r.push('트리플 이상');
   if(o.yangpa&&sc.some(x=>x>=par*2))r.push('양파');
   if(o.dbl&&sc.some(x=>x===par+2))r.push('더블보기');
+  else if(o.p3dbl&&par===3&&sc.some(x=>x===par+2))r.push('파3 더블');
   if(o.ob&&pen.some(p=>p&&p.OB))r.push('OB');
   if(o.tie3&&sc.length>=3){const c={};sc.forEach(x=>c[x]=(c[x]||0)+1);if(Object.values(c).some(v=>v>=3))r.push('3명 이상 동타')}
   return r;
@@ -284,7 +323,7 @@ function renderSetup(){
   let h='';
   const bat=`<h3>배판 조건 <small style="font-weight:400;color:var(--muted)">(조건이 나오면 금액 2배)</small></h3>
     ${ck('birdie','버디 (누구든 버디 이상)','','trig')}${ck('triple','트리플보기 이상','','trig')}${ck('yangpa','양파 (더블파)','','trig')}${ck('tie3','3명 이상 같은 타수','','trig')}
-    ${ck('dbl','더블보기','기본 조건은 아니지만 넣는 모임도 있어요','trig')}${ck('ob','OB','OB 낸 사람을 홀에서 표시해요','trig')}
+    ${ck('p3dbl','파3은 더블보기부터 배판','파3 홀에서만 더블보기도 배판. 파4·파5는 트리플부터','trig')}${ck('dbl','모든 홀 더블보기','기본 조건은 아니지만 넣는 모임도 있어요','trig')}${ck('ob','OB','OB 낸 사람을 홀에서 표시해요','trig')}
     <span class="lab">배판 적용 홀</span>
     <div class="row"><button class="pill" type="button" data-tm="next" aria-pressed="${o.timing==='next'}">다음 홀</button><button class="pill" type="button" data-tm="same" aria-pressed="${o.timing==='same'}">그 홀 바로</button></div>
     ${ck('stack','배배판 허용','조건이 2개 이상 겹치면 4배. 끄면 최대 2배')}`;
@@ -297,8 +336,29 @@ function renderSetup(){
     ${o.team==='fixed'?`<span class="lab">${esc(nm(0))}와(과) 같은 팀</span><div class="row">${[1,2,3].map(i=>`<button class="pill" type="button" data-pt="${i}" aria-pressed="${o.partner===i}">${esc(nm(i))}</button>`).join('')}</div>`:''}
     ${ck('flip','버디 뒤집기','한 팀만 버디를 하면 상대 팀 숫자를 큰 수가 앞으로 오게 뒤집어요')}${ck('ilpa','첫 홀 일파만파','')}${ck('cap','양파가 최대 타수','10타 넘는 큰 숫자를 막아줘요')}${ck('teamBat','배판도 적용','')}${o.teamBat?bat:''}`;
   $('#opts').innerHTML=h;
+  renderCourse();
   const n=S.players.length,ok=n>=g.min&&n<=g.max;
   $('#startBtn').disabled=!ok;$('#startNote').textContent=ok?'':`${g.n}은(는) ${g.min===g.max?g.min+'명':g.min+'~'+g.max+'명'}이 필요해요.`;
+}
+function renderCourse(){
+  const C=S.club;
+  $('#regions').innerHTML=Object.keys(CLUBS).map(r=>`<button class="pill" type="button" data-rg="${r}" aria-pressed="${C.r===r}">${r}</button>`).join('');
+  const list=CLUBS[C.r]||[];
+  $('#club').innerHTML=`<option value="">골프장을 고르세요 (${list.length}곳)</option>`+list.map(([n,h])=>`<option value="${esc(n)}" ${C.n===n?'selected':''}>${esc(n)}${KNOWN[n]?' ✓':''}${h?` · ${h}홀`:''}</option>`).join('')+`<option value="__own" ${C.n==='__own'?'selected':''}>목록에 없음 (직접 입력)</option>`;
+  $('#clubName').hidden=C.n!=='__own';if(C.n==='__own')$('#clubName').value=C.own||'';
+  if(!C.n){$('#courseSel').innerHTML='';$('#parGrid').innerHTML='<p class="note">골프장을 고르지 않으면 표준 파(4·4·3·5·4·4·3·4·5)로 시작해요.</p>';return}
+  const {h,name}=clubInfo(),cs=coursesOf(C.n==='__own'?'':C.n,C.n==='__own'?18:h);
+  if(!cs.includes(C.f))C.f=cs[0];if(!cs.includes(C.b))C.b=cs[Math.min(1,cs.length-1)];
+  const sel=(id,v,lab)=>`<div style="flex:1;min-width:130px"><span class="lab" style="margin-top:8px">${lab}</span><select class="t" id="${id}">${cs.map(c=>`<option ${c===v?'selected':''}>${esc(c)}</option>`).join('')}</select></div>`;
+  $('#courseSel').innerHTML=`<div class="row">${sel('cF',C.f,'전반 코스')}${S.holesN===18?sel('cB',C.b,'후반 코스'):''}</div>`;
+  const halves=S.holesN===18?[[C.f,1],[C.b,10]]:[[C.f,1]];
+  let srcs=[];
+  const rows=halves.map(([c,st],hi)=>{const r=parsOf(name,c);srcs.push(r.src);
+    return`<div class="pg"><b>${esc(c)}</b>${r.p.map((v,k)=>`<button type="button" class="pb ${v===3?'p3':v===5?'p5':''}" data-pc="${esc(c)}" data-pk="${k}" aria-label="${st+k}번 홀 파 ${v}">${v}</button>`).join('')}</div>
+    <div class="pg"><b style="visibility:hidden">${esc(c)}</b>${r.p.map((v,k)=>`<span>${st+k}</span>`).join('')}</div>`}).join('');
+  const src=srcs.includes('default')?`<div class="src warn">스코어카드로 확인된 파가 없는 코스예요. 카트나 스코어카드를 보고 숫자를 눌러 맞춰 주세요. 한 번 맞추면 이 휴대폰에 저장돼요.</div>`:
+    srcs.includes('saved')?`<div class="src ok">저장해 둔 파로 채웠어요. 다르면 숫자를 눌러 고치세요.</div>`:`<div class="src ok">스코어카드로 확인한 파로 채웠어요. 리뉴얼로 바뀌었을 수 있으니 다르면 숫자를 눌러 고치세요.</div>`;
+  $('#parGrid').innerHTML=`<span class="lab">홀별 파 <small style="font-weight:400;color:var(--muted)">(누르면 3→4→5 순서로 바뀌어요 · 빨강=파3)</small></span>${rows}${src}`;
 }
 $('#vSetup').addEventListener('input',e=>{
   const t=e.target;
@@ -308,6 +368,10 @@ $('#vSetup').addEventListener('input',e=>{
 $('#vSetup').addEventListener('change',e=>{
   const t=e.target;if(t.dataset.o){if(t.dataset.tr)S.opt.trig[t.dataset.o]=t.checked;else S.opt[t.dataset.o]=t.checked;save();renderSetup()}
   if(t.id==='unit')renderSetup();
+  if(t.id==='club'){S.club.n=t.value;S.club.f='';S.club.b='';save();renderCourse()}
+  if(t.id==='clubName'){S.club.own=t.value.trim();save();renderCourse()}
+  if(t.id==='cF'){S.club.f=t.value;save();renderCourse()}
+  if(t.id==='cB'){S.club.b=t.value;save();renderCourse()}
 });
 $('#vSetup').addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset,o=S.opt;
@@ -316,6 +380,8 @@ $('#vSetup').addEventListener('click',e=>{
   else if(d.g){S.game=d.g;S.unit=GAMES[d.g].pre[0][1]}
   else if(d.u){S.unit=+d.u}
   else if(d.h){S.holesN=+d.h}
+  else if(d.rg){S.club={r:d.rg,n:'',f:'',b:''}}
+  else if(d.pc!=null){const {name}=clubInfo(),r=parsOf(name,d.pc),p=r.p.slice();p[+d.pk]=p[+d.pk]>=5?3:p[+d.pk]+1;UP[name+'|'+d.pc]=p;saveUP()}
   else if(d.tm){o.timing=d.tm}
   else if(d.on){o.oecdN=+d.on}
   else if(d.tmode){o.team=d.tmode}
@@ -326,7 +392,11 @@ $('#vSetup').addEventListener('click',e=>{
 });
 function start(){
   S.players=S.players.map((p,i)=>p.trim()||`${i+1}번`);
-  const n=S.players.length;S.pars=DEF_PARS.slice(0,S.holesN);
+  const n=S.players.length;
+  if(S.club&&S.club.n){const {name}=clubInfo(),C=S.club;const f=parsOf(name,C.f).p,b=parsOf(name,C.b).p;
+    S.pars=(S.holesN===18?f.concat(b):f.slice()).slice(0,S.holesN);
+    S.courseLbl=S.pars.map((_,i)=>`${name} ${i<9?C.f:C.b}`);}
+  else{S.pars=DEF_PARS.slice(0,S.holesN);S.courseLbl=null}
   S.holes=S.pars.map(par=>({s:Array(n).fill(par),pen:Array.from({length:n},()=>({})),t:null,j:-1,sticks:null,done:false}));
   if(S.game==='vegas'&&S.opt.team==='fixed'){const p=S.opt.partner,t=[0,1,1,1];t[p]=0;S.holes.forEach(H=>H.t=t.slice())}
   S.cur=0;S.extras=[];S.started=true;view='round';save();render();scrollTo({top:0,behavior:'smooth'});
@@ -373,7 +443,7 @@ function renderRound(){
       <div class="row" style="margin-top:6px;gap:12px">${S.players.map((p,i)=>`<span style="font-size:13px">${esc(p)} <b class="${delta[i]>0?'pos':delta[i]<0?'neg':''}">${sgn(delta[i])}</b></span>`).join('')}</div></div>`}
   }
   const canGo=R&&!R.err;
-  $('#holeCard').innerHTML=`<div class="hh"><span class="big">${S.cur+1}번 홀</span>${H.done?'<span class="bx" style="background:var(--soft);color:var(--ink)">완료</span>':''}
+  $('#holeCard').innerHTML=`<div class="hh"><span class="big">${S.cur+1}번 홀</span>${S.courseLbl?`<small style="color:var(--muted);font-weight:700">${esc(S.courseLbl[S.cur])} ${S.cur%9+1}번</small>`:''}${H.done?'<span class="bx" style="background:var(--soft);color:var(--ink)">완료</span>':''}
     <div class="parsel">파 ${[3,4,5].map(v=>`<button type="button" data-par="${v}" aria-pressed="${par===v}">${v}</button>`).join('')}</div></div>
     ${banner}${teamUI}<div style="margin-top:8px">${rows}</div>${prev}
     <div class="row" style="margin-top:12px">${S.cur>0?`<button class="btn" type="button" data-go="${S.cur-1}">← 이전</button>`:''}
